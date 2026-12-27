@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function owner() { return verified() && request.auth.token.email == 'josephmomanyi2005@gmail.com'; }
+    function userPath(uid) { return /databases/$(database)/documents/artifacts/nutricollab-portal-v1/public/data/users/$(uid); }
+    function hasProfile() { return verified() && exists(userPath(request.auth.uid)); }
+    function profile() { return get(userPath(request.auth.uid)).data; }
+    function approved() { return owner() || (hasProfile() && profile().approved == true); }
+    function roleIs(r) { return owner() || (hasProfile() && profile().role == r); }
+    match /artifacts/nutricollab-portal-v1/public/data/users/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'student'
+        && request.resource.data.approved == false
+        && request.resource.data.isAdmin == false;
+      allow read: if signedIn() && (request.auth.uid == uid || owner());
+      allow update: if owner() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+      allow delete: if owner();
+    }
+    match /artifacts/nutricollab-portal-v1/public/data/questions/{id} {
+      allow read: if approved();
+      allow create, update, delete: if owner() || (approved() && roleIs('lecturer'));
+    }
+    match /artifacts/nutricollab-portal-v1/public/data/groups/{id} {
+      allow read: if approved();
+      allow create, delete: if owner() || (approved() && (roleIs('classrep') || roleIs('lecturer')));
+      allow update: if owner() || (approved() && (roleIs('classrep') || roleIs('lecturer') || (resource.data.members is list && request.auth.token.email in resource.data.members)));
+    }
+    match /artifacts/nutricollab-portal-v1/public/data/classlist/{id} {
+      allow read: if approved();
+      allow create, update, delete: if owner() || (approved() && roleIs('classrep'));
+    }
+    match /artifacts/nutricollab-portal-v1/public/data/config/{id} {
+      allow read, write: if owner();
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

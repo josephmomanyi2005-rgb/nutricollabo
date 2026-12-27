@@ -1,0 +1,25 @@
+DEPLOYMENT CHECKLIST — DO THESE IN ORDER
+
+A. UPDATE FIRESTORE SECURITY RULES
+1. Open https://console.firebase.google.com/project/nutricollab-8ca1e/firestore
+2. Open the Rules tab.
+3. Replace all existing rules with firestore.rules from this package.
+4. Click Publish.
+
+B. UPDATE THE WEBSITE
+1. Open https://github.com/josephmomanyi2005-rgb/nutricollabo
+2. Open the root-level index.html.
+3. Use Add file > Upload files if you prefer uploading the replacement file. Upload this package's index.html into the repository root and commit the change. If GitHub asks whether to replace the existing file, confirm.
+4. Do not upload the containing folder or ZIP as the website root. The file must be named exactly index.html at repository root.
+5. Open Cloudflare Pages > nutricollabo > Deployments and wait for the newest deployment to show Success.
+6. Open https://nutricollabo.pages.dev and press Ctrl+Shift+R.
+
+C. VERIFY OWNER ACCESS
+1. Sign in using josephmomanyi2005@gmail.com and the existing Firebase password.
+2. The email must be verified in Firebase Authentication. If it is not verified, use the verification email or Firebase Console to send a verification email.
+3. After verifying, sign out and sign in again.
+4. Developer Admin should appear. The owner is identified by the verified Firebase email token, not by editing Firestore profile fields.
+
+D. CHECK AUTHENTICATION SETTINGS
+Firebase Console > Authentication > Sign-in method: enable Email/Password.
+Firebase Console > Authentication > Settings > Authorized domains: add nutricollabo.pages.dev if missing.
