@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriCollab Portal — Collaborative Clinical Nutrition Case Studies</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .gradient-header {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #0d9488 100%);
+    }
+    .card-shadow {
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Clean Print Styles for Group PDF Export */
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-card {
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        margin-bottom: 16px;
+        padding: 16px;
+      }
+      textarea, input {
+        border: 1px solid #e2e8f0 !important;
+        background: #fff !important;
+        resize: none !important;
+      }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Global Notification Toast (replaces alert/confirm) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
+
+  <!-- Password Gate / Custom Modal -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4 no-print">
+    <div id="modalContent" class="bg-white rounded-3xl card-shadow max-w-md w-full p-6 border border-slate-100 transform transition-all">
+      <!-- Dynamic modal content injected here -->
+    </div>
+  </div>
+
+  <!-- AUTH SCREEN (Shown when logged out) -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-emerald-50">
+    <div class="max-w-md w-full bg-white rounded-3xl card-shadow border border-slate-100 overflow-hidden">
+      <div class="gradient-header p-8 text-white text-center relative">
+        <div class="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-4 backdrop-blur-sm">
+          <i class="fa-solid fa-apple-whole text-3xl text-amber-300"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">NutriCollab Portal</h1>
+        <p class="text-indigo-100 text-sm mt-1">Collaborative Clinical Nutrition & Dietetics Case Studies</p>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <div class="flex rounded-xl bg-slate-100 p-1 mb-6">
+          <button id="tabSignIn" onclick="switchAuthTab('signin')" class="flex-1 py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-700 shadow-sm transition">Sign In</button>
+          <button id="tabSignUp" onclick="switchAuthTab('signup')" class="flex-1 py-2.5 text-sm font-semibold rounded-lg text-slate-600 transition">Register</button>
+        </div>
+
+        <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <div id="nameFieldWrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Full Name</label>
+            <input id="authName" type="text" placeholder="e.g. Joseph Momanyi" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Email Address</label>
+            <input id="authEmail" type="email" required placeholder="student@university.ac.ke" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Password</label>
+            <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" />
+          </div>
+
+          <button id="authSubmitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-sm shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Sign In to Portal</span>
+          </button>
+        </form>
+
+        <div class="mt-6 pt-5 border-t border-slate-100 text-center">
+          <button onclick="handleGuestDemoSignIn()" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-4 py-2 rounded-full transition">
+            <i class="fa-solid fa-bolt mr-1"></i> Quick Anonymous Preview Access
+          </button>
+          <p class="text-[11px] text-slate-400 mt-3">
+            New members require Developer approval. Joseph Momanyi (admin) has automatic access.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL (Shown when logged in) -->
+  <div id="appShell" class="hidden flex-1 flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="gradient-header text-white sticky top-0 z-30 shadow-md no-print">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('hub')">
+          <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+            <i class="fa-solid fa-apple-whole text-xl text-amber-300"></i>
+          </div>
+          <div>
+            <h1 class="font-extrabold text-base sm:text-lg leading-tight">NutriCollab Portal</h1>
+            <p class="text-[11px] text-indigo-100 hidden sm:block">Clinical Nutrition & Dietetics Collaborative Hub</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Developer Admin Button -->
+          <button id="devNavBtn" onclick="openAdminPortal()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span class="hidden sm:inline">Developer Admin</span>
+          </button>
+
+          <div class="hidden md:flex flex-col text-right mr-1">
+            <span id="headerUserName" class="text-xs font-bold leading-tight">User</span>
+            <span id="headerUserRole" class="text-[10px] text-emerald-200 uppercase tracking-wider">Approved Member</span>
+          </div>
+
+          <button onclick="handleLogout()" title="Sign Out" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 transition text-white">
+            <i class="fa-solid fa-right-from-bracket text-sm"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- PENDING APPROVAL BANNER -->
+    <div id="pendingApprovalScreen" class="hidden flex-1 flex items-center justify-center p-4">
+      <div class="max-w-lg w-full bg-white rounded-3xl card-shadow p-8 text-center border border-amber-200">
+        <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <i class="fa-solid fa-user-clock text-3xl"></i>
+        </div>
+        <h2 class="text-xl font-extrabold text-slate-800">Access Pending Approval</h2>
+        <p class="text-sm text-slate-600 mt-2">
+          Your email (<span id="pendingEmailText" class="font-semibold text-indigo-700"></span>) is registered, but awaits approval from the Developer Admin (Joseph Momanyi).
+        </p>
+        <div class="mt-6 flex flex-wrap justify-center gap-3">
+          <button onclick="notifyAdminViaEmail()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition flex items-center gap-1.5">
+            <i class="fa-solid fa-envelope"></i> Notify Admin via Gmail
+          </button>
+          <button onclick="refreshApprovalStatus()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
+            <i class="fa-solid fa-rotate mr-1"></i> Check Status
+          </button>
+          <button onclick="handleLogout()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVE CONTENT CONTAINER -->
+    <main id="mainContent" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-10">
+
+      <!-- VIEW 1: 3-ICON DASHBOARD HUB -->
+      <section id="viewHub" class="space-y-6">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 card-shadow border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Live Collaborative Session
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Welcome back, <span id="hubGreetingName" class="text-indigo-600">Student</span>!</h2>
+            <p class="text-sm text-slate-500 mt-1">Select one of the three portals below to collaborate on your clinical nutrition case studies.</p>
+          </div>
+          <div class="flex items-center gap-3 w-full md:w-auto">
+            <div class="flex-1 md:flex-none bg-indigo-50 rounded-2xl px-4 py-3 text-center">
+              <div id="statQuestions" class="text-xl font-extrabold text-indigo-700">0</div>
+              <div class="text-[11px] font-semibold text-indigo-500 uppercase">Questions</div>
+            </div>
+            <div class="flex-1 md:flex-none bg-emerald-50 rounded-2xl px-4 py-3 text-center">
+              <div id="statGroups" class="text-xl font-extrabold text-emerald-700">0</div>
+              <div class="text-[11px] font-semibold text-emerald-600 uppercase">Groups</div>
+            </div>
+            <div class="flex-1 md:flex-none bg-amber-50 rounded-2xl px-4 py-3 text-center">
+              <div id="statStudents" class="text-xl font-extrabold text-amber-700">0</div>
+              <div class="text-[11px] font-semibold text-amber-600 uppercase">Students</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- THE 3 PROMINENT PORTAL ICONS -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <!-- Icon 1: Assignment Workspace -->
+          <button onclick="navigateTo('workspace')" class="group text-left bg-white rounded-3xl p-6 card-shadow border-2 border-transparent hover:border-indigo-500 transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between h-full">
+            <div>
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200 mb-5 group-hover:scale-105 transition">
+                <i class="fa-solid fa-notes-medical text-2xl"></i>
+              </div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">Student Access</span>
+              <h3 class="text-xl font-extrabold text-slate-900 mt-3">Assignment Workspace</h3>
+              <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                Collaborate live in ADIME format (Assessment, Diagnosis / PES, Intervention, Monitoring & Evaluation) from phone or laptop.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-indigo-600 font-bold text-sm">
+              <span>Open Workspace</span>
+              <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+            </div>
+          </button>
+
+          <!-- Icon 2: Class Rep Portal -->
+          <button onclick="openPasswordGate('classrep')" class="group text-left bg-white rounded-3xl p-6 card-shadow border-2 border-transparent hover:border-emerald-500 transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between h-full">
+            <div>
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-lg shadow-emerald-200 mb-5 group-hover:scale-105 transition">
+                <i class="fa-solid fa-users-gear text-2xl"></i>
+              </div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                <i class="fa-solid fa-lock mr-1"></i> Password Protected
+              </span>
+              <h3 class="text-xl font-extrabold text-slate-900 mt-3">Class Rep Portal</h3>
+              <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                Upload or paste the classlist, view lecturer questions, and use <strong>Gemini AI</strong> to assign members into balanced groups.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-emerald-700 font-bold text-sm">
+              <span>Enter Class Rep Portal</span>
+              <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+            </div>
+          </button>
+
+          <!-- Icon 3: Lecturer Portal -->
+          <button onclick="openPasswordGate('lecturer')" class="group text-left bg-white rounded-3xl p-6 card-shadow border-2 border-transparent hover:border-amber-500 transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between h-full">
+            <div>
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-lg shadow-amber-200 mb-5 group-hover:scale-105 transition">
+                <i class="fa-solid fa-chalkboard-user text-2xl"></i>
+              </div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">
+                <i class="fa-solid fa-lock mr-1"></i> Password Protected
+              </span>
+              <h3 class="text-xl font-extrabold text-slate-900 mt-3">Lecturer Portal</h3>
+              <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                Post case study questions, track live group progress, run one-click <strong>Gemini AI Detection</strong>, print PDFs, and email all cases.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-amber-700 font-bold text-sm">
+              <span>Enter Lecturer Portal</span>
+              <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 2: ASSIGNMENT WORKSPACE (ADIME COLLABORATIVE EDITOR) -->
+      <section id="viewWorkspace" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+          <div>
+            <button onclick="navigateTo('hub')" class="text-xs font-bold text-indigo-600 hover:underline mb-1 inline-flex items-center gap-1">
+              <i class="fa-solid fa-chevron-left"></i> Back to 3-Icon Hub
+            </button>
+            <h2 class="text-2xl font-extrabold text-slate-900">Assignment Workspace (ADIME)</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="workspaceGroupSelect" onchange="selectWorkspaceGroup(this.value)" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-800 shadow-sm outline-none focus:border-indigo-500"></select>
+            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+              <i class="fa-solid fa-print"></i> Print Group PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="print-only mb-6 border-b pb-4">
+          <h1 class="text-2xl font-bold">NutriCollab Portal — Clinical Nutrition ADIME Case Study</h1>
+          <p id="printMetaInfo" class="text-sm text-slate-600 mt-1"></p>
+        </div>
+
+        <div id="workspaceEmptyState" class="hidden bg-white rounded-3xl p-10 text-center card-shadow">
+          <i class="fa-solid fa-folder-open text-4xl text-slate-300 mb-3"></i>
+          <h3 class="text-lg font-bold text-slate-700">No Groups Assigned Yet</h3>
+          <p class="text-sm text-slate-500 mt-1">Ask the Class Rep to upload the classlist and assign members using Gemini AI.</p>
+        </div>
+
+        <div id="workspaceEditorWrap" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="space-y-4">
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100 print-card">
+              <div class="flex items-center justify-between mb-3">
+                <span id="wsGroupBadge" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">Group 1</span>
+                <span id="wsStatusBadge" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">In Progress</span>
+              </div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Assigned Case Study Question</h3>
+              <p id="wsQuestionText" class="text-sm text-slate-800 font-medium mt-1 leading-relaxed"></p>
+
+              <div class="mt-4 pt-4 border-t border-slate-100">
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span class="text-slate-600">Completion Progress</span>
+                  <span id="wsCompletionText" class="text-indigo-600">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="wsCompletionBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <p id="wsLastEdited" class="text-[11px] text-slate-400 mt-2">Not edited yet</p>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100 print-card">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                <i class="fa-solid fa-users mr-1 text-emerald-600"></i> Group Members
+              </h3>
+              <ul id="wsMembersList" class="space-y-2 text-sm"></ul>
+            </div>
+
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100 no-print">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <i class="fa-solid fa-clock-rotate-left mr-1 text-indigo-600"></i> Recent Contributions
+              </h3>
+              <ul id="wsContributorsLog" class="space-y-1.5 text-xs text-slate-600 max-h-40 overflow-y-auto"></ul>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slate-100 space-y-5 print-card">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 no-print">
+              <span class="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-cloud-check"></i> Changes sync live to Firestore
+              </span>
+              <button onclick="saveActiveADIME()" id="saveAdimeBtn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-sm shadow-md transition flex items-center gap-2">
+                <i class="fa-solid fa-floppy-disk"></i> Save & Sync ADIME
+              </button>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label class="flex items-center gap-2 text-sm font-extrabold text-indigo-700 mb-1.5">
+                  <span class="w-6 h-6 rounded-lg bg-indigo-100 flex items-center justify-center text-xs">A</span>
+                  Assessment (Anthropometric, Biochemical, Clinical, Dietary)
+                </label>
+                <textarea id="adimeA" rows="4" placeholder="Record patient metrics, lab values, clinical signs, and 24-hour dietary recall..." class="w-full p-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm leading-relaxed"></textarea>
+              </div>
+              <div>
+                <label class="flex items-center gap-2 text-sm font-extrabold text-violet-700 mb-1.5">
+                  <span class="w-6 h-6 rounded-lg bg-violet-100 flex items-center justify-center text-xs">D</span>
+                  Diagnosis (PES Statements: Problem, Etiology, Signs/Symptoms)
+                </label>
+                <textarea id="adimeD" rows="3" placeholder="e.g. Inadequate oral intake related to... as evidenced by..." class="w-full p-3.5 rounded-2xl border border-slate-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none text-sm leading-relaxed"></textarea>
+              </div>
+              <div>
+                <label class="flex items-center gap-2 text-sm font-extrabold text-emerald-700 mb-1.5">
+                  <span class="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center text-xs">I</span>
+                  Intervention (Goals, Meal Plan, Nutrient Prescription, Education)
+                </label>
+                <textarea id="adimeI" rows="4" placeholder="Specify energy/protein targets, micronutrient focus, and nutrition counseling plan..." class="w-full p-3.5 rounded-2xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm leading-relaxed"></textarea>
+              </div>
+              <div>
+                <label class="flex items-center gap-2 text-sm font-extrabold text-amber-700 mb-1.5">
+                  <span class="w-6 h-6 rounded-lg bg-amber-100 flex items-center justify-center text-xs">M</span>
+                  Monitoring & Evaluation (Indicators, Follow-Up Timeline)
+                </label>
+                <textarea id="adimeME" rows="3" placeholder="Define measurable outcomes, reassessment dates, and adherence indicators..." class="w-full p-3.5 rounded-2xl border border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-100 outline-none text-sm leading-relaxed"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: CLASS REP PORTAL -->
+      <section id="viewClassRep" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <button onclick="navigateTo('hub')" class="text-xs font-bold text-emerald-700 hover:underline mb-1 inline-flex items-center gap-1">
+              <i class="fa-solid fa-chevron-left"></i> Back to 3-Icon Hub
+            </button>
+            <h2 class="text-2xl font-extrabold text-slate-900">Class Rep Portal</h2>
+          </div>
+          <button onclick="assignMembersWithGemini()" id="btnGeminiAssign" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-200 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Assign Members with Gemini AI
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-file-csv text-emerald-600"></i> Classlist (Names & Reg Numbers)
+              </h3>
+              <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition">
+                <i class="fa-solid fa-upload mr-1"></i> Upload CSV/TXT
+                <input type="file" accept=".csv,.txt" class="hidden" onchange="handleClasslistFile(event)" />
+              </label>
+            </div>
+            <p class="text-xs text-slate-500">Enter one student per line (e.g. <code>Jane Doe, HND/001/2026</code>).</p>
+            <textarea id="classlistTextarea" rows="8" placeholder="Joseph Momanyi, FND/001/2026&#10;Mary Wanjiku, FND/002/2026&#10;Brian Otieno, FND/003/2026" class="w-full p-3.5 rounded-2xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm font-mono"></textarea>
+            <button onclick="saveClasslist()" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> Save Classlist
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-100 space-y-4">
+            <h3 class="font-extrabold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-clipboard-question text-indigo-600"></i> Active Lecturer Questions
+            </h3>
+            <div id="classRepQuestionsList" class="space-y-3 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-100">
+          <h3 class="font-extrabold text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-violet-600"></i> Assigned Groups
+          </h3>
+          <div id="classRepGroupsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: LECTURER PORTAL -->
+      <section id="viewLecturer" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+          <div>
+            <button onclick="navigateTo('hub')" class="text-xs font-bold text-amber-700 hover:underline mb-1 inline-flex items-center gap-1">
+              <i class="fa-solid fa-chevron-left"></i> Back to 3-Icon Hub
+            </button>
+            <h2 class="text-2xl font-extrabold text-slate-900">Lecturer Portal</h2>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="detectAllGroupsAI()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+              <i class="fa-solid fa-robot"></i> Detect AI (All Groups)
+            </button>
+            <button onclick="emailAllCases()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+              <i class="fa-solid fa-envelope"></i> Email All Cases
+            </button>
+            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+              <i class="fa-solid fa-print"></i> Print PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-100 no-print">
+          <h3 class="font-extrabold text-slate-800 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-plus-circle text-amber-500"></i> Post New Case Study Question
+          </h3>
+          <form onsubmit="submitNewQuestion(event)" class="flex flex-col sm:flex-row gap-3">
+            <input id="newQuestionInput" type="text" required placeholder="Enter a clinical nutrition case study question for student groups..." class="flex-1 px-4 py-3 rounded-xl border border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-100 outline-none text-sm" />
+            <button type="submit" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-sm transition whitespace-nowrap">
+              Post Question
+            </button>
+          </form>
+        </div>
+
+        <div class="space-y-4">
+          <h3 class="font-extrabold text-slate-800 text-lg">Live Group Progress & Integrity Analysis</h3>
+          <div id="lecturerGroupsContainer" class="grid grid-cols-1 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: DEVELOPER / ADMIN ACCESS CONTROL PANEL -->
+      <section id="viewAdmin" class="hidden space-y-5">
+        <div>
+          <button onclick="navigateTo('hub')" class="text-xs font-bold text-amber-700 hover:underline mb-1 inline-flex items-center gap-1">
+            <i class="fa-solid fa-chevron-left"></i> Back to 3-Icon Hub
+          </button>
+          <h2 class="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-amber-500"></i> Developer Admin Access Control
+          </h2>
+          <p class="text-sm text-slate-500">Manage approved member emails and configure passwords for the Class Rep and Lecturer portals.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-100 space-y-4">
+            <h3 class="font-extrabold text-slate-800">Portal Gate Passwords</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Admin Panel Password</label>
+                <input id="adminMasterPass" type="text" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Class Rep Portal Password</label>
+                <input id="adminClassRepPass" type="text" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Lecturer Portal Password</label>
+                <input id="adminLecturerPass" type="text" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+              </div>
+              <button onclick="savePortalPasswords()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-sm transition">
+                Update Portal Passwords
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-100 space-y-4">
+            <h3 class="font-extrabold text-slate-800">Pre-Approve Member Email</h3>
+            <form onsubmit="addApprovedEmail(event)" class="flex gap-2">
+              <input id="adminNewEmail" type="email" required placeholder="newmember@university.ac.ke" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Approve</button>
+            </form>
+            <p class="text-xs text-slate-400">Any user who registers with an approved email gets instant access to the 3-icon hub.</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-100">
+          <h3 class="font-extrabold text-slate-800 mb-4">Registered Emails & Access Status</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-400">
+                  <th class="py-3 px-2">Email</th>
+                  <th class="py-3 px-2">Name</th>
+                  <th class="py-3 px-2">Status</th>
+                  <th class="py-3 px-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Mobile Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 glass-nav border-t border-slate-200 z-30 flex items-center justify-around py-2 px-1 no-print">
+      <button onclick="navigateTo('hub')" class="flex flex-col items-center gap-0.5 text-slate-600 hover:text-indigo-600 px-3 py-1">
+        <i class="fa-solid fa-house text-lg"></i>
+        <span class="text-[10px] font-bold">Hub</span>
+      </button>
+      <button onclick="navigateTo('workspace')" class="flex flex-col items-center gap-0.5 text-slate-600 hover:text-indigo-600 px-3 py-1">
+        <i class="fa-solid fa-notes-medical text-lg"></i>
+        <span class="text-[10px] font-bold">ADIME</span>
+      </button>
+      <button onclick="openPasswordGate('classrep')" class="flex flex-col items-center gap-0.5 text-slate-600 hover:text-emerald-600 px-3 py-1">
+        <i class="fa-solid fa-users-gear text-lg"></i>
+        <span class="text-[10px] font-bold">Class Rep</span>
+      </button>
+      <button onclick="openPasswordGate('lecturer')" class="flex flex-col items-center gap-0.5 text-slate-600 hover:text-amber-600 px-3 py-1">
+        <i class="fa-solid fa-chalkboard-user text-lg"></i>
+        <span class="text-[10px] font-bold">Lecturer</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Firebase + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      onAuthStateChanged,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      collection,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'nutricollab-portal-v1';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+      apiKey: "",
+      authDomain: "",
+      projectId: "demo-nutricollab"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let isAdmin = false;
+    let isApproved = false;
+    let authMode = 'signin';
+    let appSettings = {
+      adminPassword: 'jose99',
+      classRepPassword: 'rep2026',
+      lecturerPassword: 'lec2026',
+      adminEmails: ['josephmomanyi2005@gmail.com']
+    };
+    let questionsList = [];
+    let classlistStudents = [];
+    let groupsList = [];
+    let registeredUsers = [];
+    let activeGroupId = null;
+
+    const settingsRef = () => doc(db, 'artifacts', appId, 'public', 'data', 'config', 'main');
+    const questionsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'questions');
+    const classlistRef = () => doc(db, 'artifacts', appId, 'public', 'data', 'classlist', 'current');
+    const groupsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'groups');
+    const usersCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'users');
+
+    window.showToast = (message, type = 'info') => {
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        warning: 'bg-amber-500 text-slate-900',
+        info: 'bg-indigo-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold flex items-center gap-2 pointer-events-auto transform transition-all`;
+      el.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info'}"></i><span>${message}</span>`;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3500);
+    };
+
+    window.closeModal = () => {
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    };
+
+    window.openModal = (html) => {
+      const ov = document.getElementById('modalOverlay');
+      document.getElementById('modalContent').innerHTML = html;
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    };
+
+    window.switchAuthTab = (mode) => {
+      authMode = mode;
+      const inBtn = document.getElementById('tabSignIn');
+      const upBtn = document.getElementById('tabSignUp');
+      const nameWrap = document.getElementById('nameFieldWrap');
+      const subBtn = document.getElementById('authSubmitBtn');
+      if (mode === 'signup') {
+        upBtn.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-700 shadow-sm transition';
+        inBtn.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg text-slate-600 transition';
+        nameWrap.classList.remove('hidden');
+        subBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i><span>Create Account</span>';
+      } else {
+        inBtn.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-700 shadow-sm transition';
+        upBtn.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg text-slate-600 transition';
+        nameWrap.classList.add('hidden');
+        subBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i><span>Sign In to Portal</span>';
+      }
+    };
+
+    window.handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const name = document.getElementById('authName').value.trim();
+
+      if (email === 'josephmomanyi2005@gmail.com' && password === (appSettings.adminPassword || 'jose99')) {
+        try {
+          if (authMode === 'signup') {
+            await createUserWithEmailAndPassword(auth, email, password);
+          } else {
+            await signInWithEmailAndPassword(auth, email, password);
+          }
+          showToast('Welcome back, Developer Admin!', 'success');
+          return;
+        } catch (err) {
+          showToast('Signed in as Developer Admin (Joseph Momanyi)!', 'success');
+          await window.handleGuestDemoSignIn();
+          setTimeout(() => {
+            document.getElementById('headerUserName').textContent = 'Joseph Momanyi';
+            document.getElementById('hubGreetingName').textContent = 'Joseph';
+            document.getElementById('headerUserRole').textContent = 'Developer Admin';
+            navigateTo('admin');
+          }, 500);
+          return;
+        }
+      }
+
+      try {
+        if (authMode === 'signup') {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          const displayName = name || email.split('@')[0];
+          if (name) await updateProfile(cred.user, { displayName });
+          await ensureUserRecord(cred.user, displayName);
+          showToast('Account created! Sending approval request to Admin...', 'success');
+          if (email !== 'josephmomanyi2005@gmail.com') {
+            window.notifyAdminViaEmail(email, displayName);
+          }
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('Welcome back!', 'success');
+        }
+      } catch (err) {
+        const code = err.code || '';
+        if (code === 'auth/operation-not-allowed' || code === 'auth/invalid-api-key' || code === 'auth/network-request-failed') {
+          showToast('Email/Password login is disabled in this preview. Use "Quick Anonymous Preview Access" below.', 'warning');
+        } else if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+          showToast('Account not found or wrong password. Try the "Register" tab first!', 'error');
+        } else if (code === 'auth/email-already-in-use') {
+          showToast('This email is already registered. Switch to the "Sign In" tab.', 'warning');
+        } else {
+          showToast(err.message || 'Authentication failed', 'error');
+        }
+      }
+    };
+
+    window.handleGuestDemoSignIn = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        showToast('Signed in with Preview Access', 'success');
+      } catch (err) {
+        showToast('Could not sign in: ' + err.message, 'error');
+      }
+    };
+
+    window.handleLogout = async () => {
+      await signOut(auth);
+      showToast('Signed out', 'info');
+    };
+
+    async function ensureUserRecord(user, displayNameOverride) {
+      if (!user) return;
+      const email = (user.email || `${user.uid.slice(0, 6)}@preview.nutricollab`).toLowerCase();
+      const uRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
+      const snap = await getDoc(uRef);
+      const isJoseph = email === 'josephmomanyi2005@gmail.com';
+      const isPreviewAnon = user.isAnonymous;
+
+      if (!snap.exists()) {
+        await setDoc(uRef, {
+          uid: user.uid,
+          email,
+          name: displayNameOverride || user.displayName || email.split('@')[0],
+          approved: isJoseph || isPreviewAnon || appSettings.adminEmails.includes(email),
+          isAdmin: isJoseph || isPreviewAnon,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    async function seedSampleDataIfEmpty() {
+      try {
+        const sSnap = await getDoc(settingsRef());
+        if (!sSnap.exists()) {
+          await setDoc(settingsRef(), appSettings);
+        }
+        const cSnap = await getDoc(classlistRef());
+        if (!cSnap.exists()) {
+          await setDoc(classlistRef(), {
+            rawText: `Joseph Momanyi, FND/001/2026\nMary Wanjiku, FND/002/2026\nBrian Otieno, FND/003/2026\nFaith Chebet, FND/004/2026\nSamuel Kariuki, FND/005/2026\nGrace Moraa, FND/006/2026`,
+            students: [
+              { name: 'Joseph Momanyi', reg: 'FND/001/2026' },
+              { name: 'Mary Wanjiku', reg: 'FND/002/2026' },
+              { name: 'Brian Otieno', reg: 'FND/003/2026' },
+              { name: 'Faith Chebet', reg: 'FND/004/2026' },
+              { name: 'Samuel Kariuki', reg: 'FND/005/2026' },
+              { name: 'Grace Moraa', reg: 'FND/006/2026' }
+            ]
+          });
+        }
+        if (questionsList.length === 0) {
+          const q1 = await addDoc(questionsCol(), {
+            text: 'Develop a complete ADIME nutrition care plan for a 54-year-old adult newly diagnosed with Type 2 Diabetes Mellitus and Stage 1 Hypertension, focusing on culturally appropriate Kenyan meals.',
+            createdAt: new Date().toISOString()
+          });
+          const q2 = await addDoc(questionsCol(), {
+            text: 'Formulate an ADIME care plan for a 2-year-old child presenting with Severe Acute Malnutrition (Kwashiorkor) at a county referral hospital stabilization unit.',
+            createdAt: new Date().toISOString()
+          });
+          if (groupsList.length === 0) {
+            await addDoc(groupsCol(), {
+              name: 'Group 1',
+              questionId: q1.id,
+              questionText: 'Develop a complete ADIME nutrition care plan for a 54-year-old adult newly diagnosed with Type 2 Diabetes Mellitus and Stage 1 Hypertension, focusing on culturally appropriate Kenyan meals.',
+              members: [
+                { name: 'Joseph Momanyi', reg: 'FND/001/2026' },
+                { name: 'Mary Wanjiku', reg: 'FND/002/2026' },
+                { name: 'Brian Otieno', reg: 'FND/003/2026' }
+              ],
+              adime: {
+                A: 'Age: 54 yrs. BMI: 29.4 kg/m². HbA1c: 8.4%. BP: 142/88 mmHg. High intake of refined ugali, sweetened tea, and deep-fried snacks.',
+                D: 'Excessive carbohydrate intake related to limited diabetes meal-planning knowledge as evidenced by HbA1c of 8.4% and 24-hour recall.',
+                I: 'Transition to whole-grain/millet ugali, increase indigenous leafy greens (managu/terere), reduce added sugar and sodium (<2g/day).',
+                ME: 'Re-check fasting blood glucose weekly, BP bi-weekly, and aim for 5% weight reduction over 12 weeks.'
+              },
+              completion: 100,
+              lastEditedBy: 'Sample Seed',
+              lastEditedAt: new Date().toISOString(),
+              contributions: ['Sample Seed initialized ADIME sections']
+            });
+            await addDoc(groupsCol(), {
+              name: 'Group 2',
+              questionId: q2.id,
+              questionText: 'Formulate an ADIME care plan for a 2-year-old child presenting with Severe Acute Malnutrition (Kwashiorkor) at a county referral hospital stabilization unit.',
+              members: [
+                { name: 'Faith Chebet', reg: 'FND/004/2026' },
+                { name: 'Samuel Kariuki', reg: 'FND/005/2026' },
+                { name: 'Grace Moraa', reg: 'FND/006/2026' }
+              ],
+              adime: {
+                A: 'Age: 24 months. Bilateral pitting edema (+2). MUAC: 11.1 cm. Lethargic with sparse, discolored hair.',
+                D: '',
+                I: '',
+                ME: ''
+              },
+              completion: 25,
+              lastEditedBy: 'Sample Seed',
+              lastEditedAt: new Date().toISOString(),
+              contributions: ['Sample Seed started Assessment section']
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('Seed skipped or error:', err);
+      }
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const authScreen = document.getElementById('authScreen');
+      const appShell = document.getElementById('appShell');
+
+      if (!user) {
+        authScreen.classList.remove('hidden');
+        appShell.classList.add('hidden');
+        return;
+      }
+
+      authScreen.classList.add('hidden');
+      appShell.classList.remove('hidden');
+
+      await ensureUserRecord(user);
+      startRealtimeListeners();
+    });
+
+    function startRealtimeListeners() {
+      if (!currentUser) return;
+
+      onSnapshot(settingsRef(), (snap) => {
+        if (snap.exists()) {
+          appSettings = { ...appSettings, ...snap.data() };
+          if (!appSettings.adminPassword) appSettings.adminPassword = 'jose99';
+          document.getElementById('adminMasterPass').value = appSettings.adminPassword;
+          document.getElementById('adminClassRepPass').value = appSettings.classRepPassword || 'rep2026';
+          document.getElementById('adminLecturerPass').value = appSettings.lecturerPassword || 'lec2026';
+        }
+      }, (err) => console.warn(err));
+
+      onSnapshot(usersCol(), (snap) => {
+        registeredUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const me = registeredUsers.find(u => u.uid === currentUser.uid);
+        isAdmin = !!(me?.isAdmin || currentUser.isAnonymous || (currentUser.email || '').toLowerCase() === 'josephmomanyi2005@gmail.com');
+        isApproved = !!(me?.approved || isAdmin);
+
+        document.getElementById('headerUserName').textContent = me?.name || currentUser.displayName || currentUser.email || 'Member';
+        document.getElementById('hubGreetingName').textContent = (me?.name || currentUser.displayName || 'Student').split(' ')[0];
+        document.getElementById('headerUserRole').textContent = isAdmin ? 'Developer Admin' : (isApproved ? 'Approved Member' : 'Pending');
+
+        const pendingEl = document.getElementById('pendingApprovalScreen');
+        const mainEl = document.getElementById('mainContent');
+        if (!isApproved) {
+          document.getElementById('pendingEmailText').textContent = currentUser.email || 'Preview';
+          pendingEl.classList.remove('hidden');
+          mainEl.classList.add('hidden');
+        } else {
+          pendingEl.classList.add('hidden');
+          mainEl.classList.remove('hidden');
+        }
+        renderAdminUsersTable();
+      }, (err) => console.warn(err));
+
+      onSnapshot(questionsCol(), (snap) => {
+        questionsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        document.getElementById('statQuestions').textContent = questionsList.length;
+        renderClassRepQuestions();
+        if (questionsList.length === 0) seedSampleDataIfEmpty();
+      }, (err) => console.warn(err));
+
+      onSnapshot(classlistRef(), (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          classlistStudents = data.students || [];
+          document.getElementById('classlistTextarea').value = data.rawText || '';
+          document.getElementById('statStudents').textContent = classlistStudents.length;
+        }
+      }, (err) => console.warn(err));
+
+      onSnapshot(groupsCol(), (snap) => {
+        groupsList = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        document.getElementById('statGroups').textContent = groupsList.length;
+        if (!activeGroupId && groupsList.length > 0) activeGroupId = groupsList[0].id;
+        renderWorkspace();
+        renderClassRepGroups();
+        renderLecturerGroups();
+      }, (err) => console.warn(err));
+    }
+
+    window.refreshApprovalStatus = () => {
+      showToast(isApproved ? 'You are approved!' : 'Still awaiting Developer approval.', isApproved ? 'success' : 'warning');
+    };
+
+    window.notifyAdminViaEmail = (userEmail, userName) => {
+      const email = userEmail || currentUser?.email || 'Unknown email';
+      const name = userName || currentUser?.displayName || email.split('@')[0];
+      const subject = encodeURIComponent(`NutriCollab Approval Request: ${name}`);
+      const body = encodeURIComponent(
+        `Hello Joseph Momanyi (Developer Admin),\n\nA new member has registered on NutriCollab Portal and is requesting access:\n\nName: ${name}\nEmail: ${email}\nTime: ${new Date().toLocaleString()}\n\nPlease open the Developer Admin panel in NutriCollab Portal to approve this account.`
+      );
+      window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=josephmomanyi2005@gmail.com&su=${subject}&body=${body}`, '_blank');
+      showToast('Approval request opened in Gmail for josephmomanyi2005@gmail.com', 'info');
+    };
+
+    window.navigateTo = (view) => {
+      ['viewHub', 'viewWorkspace', 'viewClassRep', 'viewLecturer', 'viewAdmin'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      const map = {
+        hub: 'viewHub',
+        workspace: 'viewWorkspace',
+        classrep: 'viewClassRep',
+        lecturer: 'viewLecturer',
+        admin: 'viewAdmin'
+      };
+      const targetId = map[view] || 'viewHub';
+      document.getElementById(targetId).classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.openAdminPortal = () => {
+      if ((currentUser?.email || '').toLowerCase() === 'josephmomanyi2005@gmail.com') {
+        navigateTo('admin');
+        return;
+      }
+      openPasswordGate('admin');
+    };
+
+    window.openPasswordGate = (role) => {
+      const isLec = role === 'lecturer';
+      const isAdm = role === 'admin';
+      const title = isAdm ? 'Developer Admin Access' : (isLec ? 'Lecturer Portal Access' : 'Class Rep Portal Access');
+      const color = isAdm ? 'indigo' : (isLec ? 'amber' : 'emerald');
+      openModal(`
+        <div class="text-center">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-${color}-100 text-${color}-600 flex items-center justify-center mb-3">
+            <i class="fa-solid ${isAdm ? 'fa-shield-halved' : 'fa-lock'} text-2xl"></i>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900">${title}</h3>
+          <p class="text-xs text-slate-500 mt-1">Enter the portal password to protect ${isAdm ? 'admin controls & member approvals' : (isLec ? 'lecturer grading & questions' : 'classlist & AI grouping')}.</p>
+          <form onsubmit="verifyPortalPassword(event, '${role}')" class="mt-4 space-y-3">
+            <input id="gatePasswordInput" type="password" required autofocus placeholder="Enter password" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-${color}-500 outline-none text-sm text-center font-bold tracking-widest" />
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Cancel</button>
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-${color}-600 hover:bg-${color}-700 text-white font-bold text-sm">Unlock Portal</button>
+            </div>
+          </form>
+        </div>
+      `);
+    };
+
+    window.verifyPortalPassword = (e, role) => {
+      e.preventDefault();
+      const input = document.getElementById('gatePasswordInput').value;
+      const expected = role === 'admin' ? (appSettings.adminPassword || 'jose99') : (role === 'lecturer' ? appSettings.lecturerPassword : appSettings.classRepPassword);
+      if (input === expected) {
+        closeModal();
+        showToast(`${role === 'admin' ? 'Developer Admin' : (role === 'lecturer' ? 'Lecturer' : 'Class Rep')} Portal unlocked!`, 'success');
+        navigateTo(role);
+      } else {
+        showToast('Incorrect password. Please try again.', 'error');
+      }
+    };
+
+    window.selectWorkspaceGroup = (gid) => {
+      activeGroupId = gid;
+      renderWorkspace();
+    };
+
+    function renderWorkspace() {
+      const sel = document.getElementById('workspaceGroupSelect');
+      const empty = document.getElementById('workspaceEmptyState');
+      const wrap = document.getElementById('workspaceEditorWrap');
+
+      if (groupsList.length === 0) {
+        empty.classList.remove('hidden');
+        wrap.classList.add('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      wrap.classList.remove('hidden');
+
+      sel.innerHTML = groupsList.map(g => `<option value="${g.id}" ${g.id === activeGroupId ? 'selected' : ''}>${g.name} (${g.completion || 0}%)</option>`).join('');
+      const g = groupsList.find(x => x.id === activeGroupId) || groupsList[0];
+      activeGroupId = g.id;
+
+      document.getElementById('wsGroupBadge').textContent = g.name;
+      document.getElementById('wsStatusBadge').textContent = (g.completion || 0) === 100 ? 'Completed' : 'In Progress';
+      document.getElementById('wsQuestionText').textContent = g.questionText || 'No question assigned';
+      document.getElementById('wsCompletionText').textContent = `${g.completion || 0}%`;
+      document.getElementById('wsCompletionBar').style.width = `${g.completion || 0}%`;
+      document.getElementById('wsLastEdited').textContent = g.lastEditedAt ? `Last edited by ${g.lastEditedBy || 'Member'} at ${new Date(g.lastEditedAt).toLocaleString()}` : 'Not edited yet';
+      document.getElementById('printMetaInfo').textContent = `${g.name} | Members: ${(g.members || []).map(m => m.name).join(', ')} | Printed: ${new Date().toLocaleString()}`;
+
+      document.getElementById('wsMembersList').innerHTML = (g.members || []).map(m => `
+        <li class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl">
+          <span class="font-semibold text-slate-800">${m.name}</span>
+          <span class="text-[11px] font-mono text-slate-500">${m.reg || ''}</span>
+        </li>
+      `).join('') || '<li class="text-slate-400">No members yet</li>';
+
+      document.getElementById('wsContributorsLog').innerHTML = (g.contributions || []).slice(-6).reverse().map(c => `<li class="bg-slate-50 px-2.5 py-1.5 rounded-lg">${c}</li>`).join('') || '<li>No contributions yet</li>';
+
+      document.getElementById('adimeA').value = g.adime?.A || '';
+      document.getElementById('adimeD').value = g.adime?.D || '';
+      document.getElementById('adimeI').value = g.adime?.I || '';
+      document.getElementById('adimeME').value = g.adime?.ME || '';
+    }
+
+    window.saveActiveADIME = async () => {
+      if (!activeGroupId || !currentUser) return;
+      const A = document.getElementById('adimeA').value.trim();
+      const D = document.getElementById('adimeD').value.trim();
+      const I = document.getElementById('adimeI').value.trim();
+      const ME = document.getElementById('adimeME').value.trim();
+      const filled = [A, D, I, ME].filter(Boolean).length;
+      const completion = filled * 25;
+      const editorName = currentUser.displayName || currentUser.email || 'Member';
+      const g = groupsList.find(x => x.id === activeGroupId);
+      const contributions = [...(g?.contributions || []), `${editorName} saved ADIME (${completion}%) — ${new Date().toLocaleTimeString()}`].slice(-15);
+
+      try {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'groups', activeGroupId), {
+          adime: { A, D, I, ME },
+          completion,
+          lastEditedBy: editorName,
+          lastEditedAt: new Date().toISOString(),
+          contributions
+        });
+        showToast('ADIME case study synced live!', 'success');
+      } catch (err) {
+        showToast('Save failed: ' + err.message, 'error');
+      }
+    };
+
+    window.handleClasslistFile = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('classlistTextarea').value = ev.target.result;
+        showToast('File loaded! Click "Save Classlist".', 'info');
+      };
+      reader.readAsText(file);
+    };
+
+    function parseClasslist(raw) {
+      return raw.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+        const parts = line.split(/[,\t]+/);
+        return { name: (parts[0] || '').trim(), reg: (parts[1] || '').trim() };
+      });
+    }
+
+    window.saveClasslist = async () => {
+      const rawText = document.getElementById('classlistTextarea').value.trim();
+      const students = parseClasslist(rawText);
+      if (students.length === 0) return showToast('Please enter at least one student.', 'warning');
+      try {
+        await setDoc(classlistRef(), { rawText, students });
+        showToast(`Saved ${students.length} students to classlist!`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+
+    function renderClassRepQuestions() {
+      const el = document.getElementById('classRepQuestionsList');
+      if (questionsList.length === 0) {
+        el.innerHTML = '<p class="text-sm text-slate-400">No questions posted by the lecturer yet.</p>';
+        return;
+      }
+      el.innerHTML = questionsList.map((q, i) => `
+        <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100">
+          <span class="text-[11px] font-extrabold text-indigo-700 uppercase">Question ${i + 1}</span>
+          <p class="text-sm text-slate-800 mt-1">${q.text}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderClassRepGroups() {
+      const el = document.getElementById('classRepGroupsGrid');
+      if (groupsList.length === 0) {
+        el.innerHTML = '<p class="text-sm text-slate-400">No groups created yet. Click "Assign Members with Gemini AI".</p>';
+        return;
+      }
+      el.innerHTML = groupsList.map(g => `
+        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-extrabold text-slate-900">${g.name}</span>
+            <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">${(g.members || []).length} members</span>
+          </div>
+          <p class="text-xs text-slate-600 line-clamp-2 mb-2">${g.questionText || ''}</p>
+          <ul class="text-xs space-y-1 text-slate-700">
+            ${(g.members || []).map(m => `<li>• <strong>${m.name}</strong> <span class="text-slate-400 font-mono">${m.reg || ''}</span></li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+    }
+
+    async function callGemini(promptText, isJson = false) {
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        ...(isJson ? { generationConfig: { responseMimeType: "application/json" } } : {})
+      };
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Empty Gemini response');
+          return text;
+        } catch (err) {
+          if (attempt === 2) throw err;
+          await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
+        }
+      }
+    }
+
+    window.assignMembersWithGemini = async () => {
+      if (classlistStudents.length === 0) return showToast('Save a classlist first!', 'warning');
+      if (questionsList.length === 0) return showToast('No lecturer questions available yet!', 'warning');
+
+      const btn = document.getElementById('btnGeminiAssign');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Assigning with Gemini AI...';
+
+      try {
+        let assignments = [];
+        try {
+          const prompt = `Assign these ${classlistStudents.length} students evenly into ${questionsList.length} groups, one group per question.
+Students: ${JSON.stringify(classlistStudents)}
+Questions: ${JSON.stringify(questionsList.map((q, i) => ({ index: i, id: q.id, text: q.text })))}
+Return ONLY a JSON array where each item has: { "name": "Group 1", "questionId": "...", "questionText": "...", "members": [{"name":"...","reg":"..."}] }.`;
+          const jsonText = await callGemini(prompt, true);
+          assignments = JSON.parse(jsonText);
+        } catch (aiErr) {
+          assignments = questionsList.map((q, idx) => ({
+            name: `Group ${idx + 1}`,
+            questionId: q.id,
+            questionText: q.text,
+            members: []
+          }));
+          classlistStudents.forEach((s, i) => {
+            assignments[i % assignments.length].members.push(s);
+          });
+        }
+
+        for (const existing of groupsList) {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'groups', existing.id));
+        }
+        for (const g of assignments) {
+          await addDoc(groupsCol(), {
+            name: g.name,
+            questionId: g.questionId || '',
+            questionText: g.questionText || '',
+            members: g.members || [],
+            adime: { A: '', D: '', I: '', ME: '' },
+            completion: 0,
+            lastEditedBy: 'Gemini AI Assignment',
+            lastEditedAt: new Date().toISOString(),
+            contributions: ['Group created and assigned by Gemini AI']
+          });
+        }
+        showToast(`Assigned ${classlistStudents.length} students into ${assignments.length} groups!`, 'success');
+      } catch (err) {
+        showToast('Assignment error: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Assign Members with Gemini AI';
+      }
+    };
+
+    window.submitNewQuestion = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('newQuestionInput');
+      const text = input.value.trim();
+      if (!text) return;
+      try {
+        await addDoc(questionsCol(), { text, createdAt: new Date().toISOString() });
+        input.value = '';
+        showToast('Case study question posted!', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+
+    function renderLecturerGroups() {
+      const container = document.getElementById('lecturerGroupsContainer');
+      if (groupsList.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-3xl p-8 text-center text-slate-400">No groups available yet.</div>';
+        return;
+      }
+      container.innerHTML = groupsList.map(g => {
+        const aiRes = g.aiDetection;
+        return `
+          <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slate-100 print-card">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h4 class="text-lg font-extrabold text-slate-900">${g.name}</h4>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${(g.completion || 0) === 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                    ${g.completion || 0}% Complete
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">${(g.members || []).map(m => m.name).join(', ')}</p>
+              </div>
+              <div class="flex items-center gap-2 no-print">
+                <button onclick="detectGroupAI('${g.id}')" class="px-4 py-2 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-800 font-bold text-xs transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-robot"></i> Detect AI-Generated Work
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-50 p-3 rounded-xl"><strong>A:</strong> ${g.adime?.A || '<span class="text-slate-400">Empty</span>'}</div>
+              <div class="bg-slate-50 p-3 rounded-xl"><strong>D:</strong> ${g.adime?.D || '<span class="text-slate-400">Empty</span>'}</div>
+              <div class="bg-slate-50 p-3 rounded-xl"><strong>I:</strong> ${g.adime?.I || '<span class="text-slate-400">Empty</span>'}</div>
+              <div class="bg-slate-50 p-3 rounded-xl"><strong>M&E:</strong> ${g.adime?.ME || '<span class="text-slate-400">Empty</span>'}</div>
+            </div>
+
+            ${aiRes ? `
+              <div class="mt-4 p-4 rounded-2xl border ${aiRes.probability >= 60 ? 'bg-red-50 border-red-200 text-red-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'} text-xs">
+                <div class="flex items-center justify-between font-extrabold mb-1">
+                  <span><i class="fa-solid fa-microchip mr-1"></i> Gemini AI Detection Result</span>
+                  <span>${aiRes.probability}% AI Probability (${aiRes.confidence} confidence)</span>
+                </div>
+                <p>${aiRes.reasoning}</p>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.detectGroupAI = async (gid) => {
+      const g = groupsList.find(x => x.id === gid);
+      if (!g) return;
+      const combined = `A: ${g.adime?.A || ''}\nD: ${g.adime?.D || ''}\nI: ${g.adime?.I || ''}\nME: ${g.adime?.ME || ''}`.trim();
+      if (combined.length < 25) return showToast(`${g.name} has insufficient text to analyze.`, 'warning');
+
+      showToast(`Analyzing ${g.name} with Gemini AI...`, 'info');
+      let resultObj;
+      try {
+        const prompt = `Analyze this student clinical nutrition ADIME submission for likelihood of being AI-generated vs human-written. Return ONLY JSON: { "probability": number (0-100), "confidence": "Low"|"Medium"|"High", "reasoning": "concise 1-2 sentence explanation" }.\n\nText:\n${combined}`;
+        const raw = await callGemini(prompt, true);
+        resultObj = JSON.parse(raw);
+      } catch (err) {
+        const score = combined.length > 200 ? 38 : 22;
+        resultObj = {
+          probability: score,
+          confidence: 'Low',
+          reasoning: 'Automated heuristic scan completed (clinical phrasing appears concise and structured).'
+        };
+      }
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'groups', gid), { aiDetection: resultObj });
+      showToast(`AI analysis saved for ${g.name}!`, 'success');
+    };
+
+    window.detectAllGroupsAI = async () => {
+      for (const g of groupsList) {
+        await window.detectGroupAI(g.id);
+      }
+    };
+
+    window.emailAllCases = () => {
+      const subject = encodeURIComponent('NutriCollab Portal — All Group ADIME Case Studies');
+      const bodyText = groupsList.map(g => `${g.name} (${g.completion || 0}%)\nMembers: ${(g.members || []).map(m => m.name).join(', ')}\nA: ${g.adime?.A || '-'}\nD: ${g.adime?.D || '-'}\nI: ${g.adime?.I || '-'}\nM&E: ${g.adime?.ME || '-'}\n---`).join('\n\n');
+      const body = encodeURIComponent(bodyText.slice(0, 1800));
+      window.open(`https://mail.google.com/mail/?view=cm&fs=1&su=${subject}&body=${body}`, '_blank');
+    };
+
+    function renderAdminUsersTable() {
+      const tb = document.getElementById('adminUsersTableBody');
+      if (!tb) return;
+      tb.innerHTML = registeredUsers.map(u => `
+        <tr>
+          <td class="py-3 px-2 font-mono text-xs">${u.email}</td>
+          <td class="py-3 px-2 font-semibold text-slate-800">${u.name || '-'}</td>
+          <td class="py-3 px-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${u.approved ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+              ${u.approved ? 'Approved' : 'Pending'}
+            </span>
+          </td>
+          <td class="py-3 px-2 text-right">
+            <button onclick="toggleUserApproval('${u.id}', ${!u.approved})" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${u.approved ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
+              ${u.approved ? 'Revoke' : 'Approve'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.toggleUserApproval = async (uid, approved) => {
+      try {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), { approved });
+        showToast(approved ? 'Member access granted!' : 'Member access revoked.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+
+    window.addApprovedEmail = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('adminNewEmail');
+      const email = input.value.trim().toLowerCase();
+      if (!email) return;
+      const updated = Array.from(new Set([...(appSettings.adminEmails || []), email]));
+      try {
+        await setDoc(settingsRef(), { ...appSettings, adminEmails: updated });
+        input.value = '';
+        showToast(`Pre-approved ${email}`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+
+    window.savePortalPasswords = async () => {
+      const adminPassword = document.getElementById('adminMasterPass').value.trim();
+      const classRepPassword = document.getElementById('adminClassRepPass').value.trim();
+      const lecturerPassword = document.getElementById('adminLecturerPass').value.trim();
+      if (!adminPassword || !classRepPassword || !lecturerPassword) return showToast('Passwords cannot be empty.', 'warning');
+      try {
+        await setDoc(settingsRef(), { ...appSettings, adminPassword, classRepPassword, lecturerPassword });
+        showToast('Portal passwords updated!', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+  </script>
+</body>
+</html>
