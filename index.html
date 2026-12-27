@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NutriCollab Portal — Collaborative Clinical Nutrition Case Studies</title>
+  <meta name="description" content="NutriCollab collaborative clinical nutrition learning portal">
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Inter Font -->
@@ -102,15 +103,7 @@
             <span>Sign In to Portal</span>
           </button>
         </form>
-
-        <div class="mt-6 pt-5 border-t border-slate-100 text-center">
-          <button onclick="handleGuestDemoSignIn()" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-4 py-2 rounded-full transition">
-            <i class="fa-solid fa-bolt mr-1"></i> Quick Anonymous Preview Access
-          </button>
-          <p class="text-[11px] text-slate-400 mt-3">
-            New members require Developer approval. Joseph Momanyi (admin) has automatic access.
-          </p>
-        </div>
+        <p class="mt-6 pt-5 border-t border-slate-100 text-center text-[11px] text-slate-400">New accounts are created with student access and require administrator approval.</p>
       </div>
     </div>
   </div>
@@ -573,10 +566,14 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'nutricollab-portal-v1';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
-      apiKey: "",
-      authDomain: "",
-      projectId: "demo-nutricollab"
+    const firebaseConfig = {
+      apiKey: "AIzaSyDyNAQaZ-PbZf11tSBQMsf7Uvk_NQCq5Co",
+      authDomain: "nutricollab-8ca1e.firebaseapp.com",
+      projectId: "nutricollab-8ca1e",
+      storageBucket: "nutricollab-8ca1e.firebasestorage.app",
+      messagingSenderId: "288993541413",
+      appId: "1:288993541413:web:6f036b2f2d7c8a4c38aecc",
+      measurementId: "G-5B2B46FZ7J"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -587,12 +584,7 @@
     let isAdmin = false;
     let isApproved = false;
     let authMode = 'signin';
-    let appSettings = {
-      adminPassword: 'jose99',
-      classRepPassword: 'rep2026',
-      lecturerPassword: 'lec2026',
-      adminEmails: ['josephmomanyi2005@gmail.com']
-    };
+    let appSettings = {};
     let questionsList = [];
     let classlistStudents = [];
     let groupsList = [];
@@ -657,38 +649,14 @@
       const password = document.getElementById('authPassword').value;
       const name = document.getElementById('authName').value.trim();
 
-      if (email === 'josephmomanyi2005@gmail.com' && password === (appSettings.adminPassword || 'jose99')) {
-        try {
-          if (authMode === 'signup') {
-            await createUserWithEmailAndPassword(auth, email, password);
-          } else {
-            await signInWithEmailAndPassword(auth, email, password);
-          }
-          showToast('Welcome back, Developer Admin!', 'success');
-          return;
-        } catch (err) {
-          showToast('Signed in as Developer Admin (Joseph Momanyi)!', 'success');
-          await window.handleGuestDemoSignIn();
-          setTimeout(() => {
-            document.getElementById('headerUserName').textContent = 'Joseph Momanyi';
-            document.getElementById('hubGreetingName').textContent = 'Joseph';
-            document.getElementById('headerUserRole').textContent = 'Developer Admin';
-            navigateTo('admin');
-          }, 500);
-          return;
-        }
-      }
-
       try {
         if (authMode === 'signup') {
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           const displayName = name || email.split('@')[0];
           if (name) await updateProfile(cred.user, { displayName });
           await ensureUserRecord(cred.user, displayName);
-          showToast('Account created! Sending approval request to Admin...', 'success');
-          if (email !== 'josephmomanyi2005@gmail.com') {
-            window.notifyAdminViaEmail(email, displayName);
-          }
+          showToast('Account created. Your access is pending administrator approval.', 'success');
+          window.notifyAdminViaEmail(email, displayName);
         } else {
           await signInWithEmailAndPassword(auth, email, password);
           showToast('Welcome back!', 'success');
@@ -696,7 +664,7 @@
       } catch (err) {
         const code = err.code || '';
         if (code === 'auth/operation-not-allowed' || code === 'auth/invalid-api-key' || code === 'auth/network-request-failed') {
-          showToast('Email/Password login is disabled in this preview. Use "Quick Anonymous Preview Access" below.', 'warning');
+          showToast('Firebase sign-in is not available. Check your Firebase project settings and authorised domains.', 'error');
         } else if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
           showToast('Account not found or wrong password. Try the "Register" tab first!', 'error');
         } else if (code === 'auth/email-already-in-use') {
@@ -707,18 +675,6 @@
       }
     };
 
-    window.handleGuestDemoSignIn = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-        showToast('Signed in with Preview Access', 'success');
-      } catch (err) {
-        showToast('Could not sign in: ' + err.message, 'error');
-      }
-    };
 
     window.handleLogout = async () => {
       await signOut(auth);
@@ -726,161 +682,76 @@
     };
 
     async function ensureUserRecord(user, displayNameOverride) {
-      if (!user) return;
-      const email = (user.email || `${user.uid.slice(0, 6)}@preview.nutricollab`).toLowerCase();
+      if (!user || user.isAnonymous) throw new Error('Anonymous access is disabled.');
+      const email = (user.email || '').toLowerCase();
       const uRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
       const snap = await getDoc(uRef);
-      const isJoseph = email === 'josephmomanyi2005@gmail.com';
-      const isPreviewAnon = user.isAnonymous;
-
       if (!snap.exists()) {
         await setDoc(uRef, {
           uid: user.uid,
           email,
           name: displayNameOverride || user.displayName || email.split('@')[0],
-          approved: isJoseph || isPreviewAnon || appSettings.adminEmails.includes(email),
-          isAdmin: isJoseph || isPreviewAnon,
+          role: 'student',
+          approved: false,
+          isAdmin: false,
           createdAt: new Date().toISOString()
         });
       }
+      return (await getDoc(uRef)).data();
     }
 
-    async function seedSampleDataIfEmpty() {
-      try {
-        const sSnap = await getDoc(settingsRef());
-        if (!sSnap.exists()) {
-          await setDoc(settingsRef(), appSettings);
-        }
-        const cSnap = await getDoc(classlistRef());
-        if (!cSnap.exists()) {
-          await setDoc(classlistRef(), {
-            rawText: `Joseph Momanyi, FND/001/2026\nMary Wanjiku, FND/002/2026\nBrian Otieno, FND/003/2026\nFaith Chebet, FND/004/2026\nSamuel Kariuki, FND/005/2026\nGrace Moraa, FND/006/2026`,
-            students: [
-              { name: 'Joseph Momanyi', reg: 'FND/001/2026' },
-              { name: 'Mary Wanjiku', reg: 'FND/002/2026' },
-              { name: 'Brian Otieno', reg: 'FND/003/2026' },
-              { name: 'Faith Chebet', reg: 'FND/004/2026' },
-              { name: 'Samuel Kariuki', reg: 'FND/005/2026' },
-              { name: 'Grace Moraa', reg: 'FND/006/2026' }
-            ]
-          });
-        }
-        if (questionsList.length === 0) {
-          const q1 = await addDoc(questionsCol(), {
-            text: 'Develop a complete ADIME nutrition care plan for a 54-year-old adult newly diagnosed with Type 2 Diabetes Mellitus and Stage 1 Hypertension, focusing on culturally appropriate Kenyan meals.',
-            createdAt: new Date().toISOString()
-          });
-          const q2 = await addDoc(questionsCol(), {
-            text: 'Formulate an ADIME care plan for a 2-year-old child presenting with Severe Acute Malnutrition (Kwashiorkor) at a county referral hospital stabilization unit.',
-            createdAt: new Date().toISOString()
-          });
-          if (groupsList.length === 0) {
-            await addDoc(groupsCol(), {
-              name: 'Group 1',
-              questionId: q1.id,
-              questionText: 'Develop a complete ADIME nutrition care plan for a 54-year-old adult newly diagnosed with Type 2 Diabetes Mellitus and Stage 1 Hypertension, focusing on culturally appropriate Kenyan meals.',
-              members: [
-                { name: 'Joseph Momanyi', reg: 'FND/001/2026' },
-                { name: 'Mary Wanjiku', reg: 'FND/002/2026' },
-                { name: 'Brian Otieno', reg: 'FND/003/2026' }
-              ],
-              adime: {
-                A: 'Age: 54 yrs. BMI: 29.4 kg/m². HbA1c: 8.4%. BP: 142/88 mmHg. High intake of refined ugali, sweetened tea, and deep-fried snacks.',
-                D: 'Excessive carbohydrate intake related to limited diabetes meal-planning knowledge as evidenced by HbA1c of 8.4% and 24-hour recall.',
-                I: 'Transition to whole-grain/millet ugali, increase indigenous leafy greens (managu/terere), reduce added sugar and sodium (<2g/day).',
-                ME: 'Re-check fasting blood glucose weekly, BP bi-weekly, and aim for 5% weight reduction over 12 weeks.'
-              },
-              completion: 100,
-              lastEditedBy: 'Sample Seed',
-              lastEditedAt: new Date().toISOString(),
-              contributions: ['Sample Seed initialized ADIME sections']
-            });
-            await addDoc(groupsCol(), {
-              name: 'Group 2',
-              questionId: q2.id,
-              questionText: 'Formulate an ADIME care plan for a 2-year-old child presenting with Severe Acute Malnutrition (Kwashiorkor) at a county referral hospital stabilization unit.',
-              members: [
-                { name: 'Faith Chebet', reg: 'FND/004/2026' },
-                { name: 'Samuel Kariuki', reg: 'FND/005/2026' },
-                { name: 'Grace Moraa', reg: 'FND/006/2026' }
-              ],
-              adime: {
-                A: 'Age: 24 months. Bilateral pitting edema (+2). MUAC: 11.1 cm. Lethargic with sparse, discolored hair.',
-                D: '',
-                I: '',
-                ME: ''
-              },
-              completion: 25,
-              lastEditedBy: 'Sample Seed',
-              lastEditedAt: new Date().toISOString(),
-              contributions: ['Sample Seed started Assessment section']
-            });
-          }
-        }
-      } catch (err) {
-        console.warn('Seed skipped or error:', err);
-      }
-    }
 
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       const authScreen = document.getElementById('authScreen');
       const appShell = document.getElementById('appShell');
-
       if (!user) {
         authScreen.classList.remove('hidden');
         appShell.classList.add('hidden');
         return;
       }
-
-      authScreen.classList.add('hidden');
-      appShell.classList.remove('hidden');
-
-      await ensureUserRecord(user);
-      startRealtimeListeners();
+      if (user.isAnonymous) { await signOut(auth); return; }
+      try {
+        const profile = await ensureUserRecord(user);
+        isAdmin = profile?.role === 'admin' && profile?.isAdmin === true;
+        isApproved = profile?.approved === true || isAdmin;
+        authScreen.classList.add('hidden');
+        appShell.classList.remove('hidden');
+        document.getElementById('headerUserName').textContent = profile?.name || user.displayName || user.email || 'Member';
+        document.getElementById('hubGreetingName').textContent = (profile?.name || user.displayName || 'Student').split(' ')[0];
+        document.getElementById('headerUserRole').textContent = isAdmin ? 'Developer Admin' : (isApproved ? (profile?.role || 'Approved Member') : 'Pending');
+        const pendingEl = document.getElementById('pendingApprovalScreen');
+        const mainEl = document.getElementById('mainContent');
+        pendingEl.classList.toggle('hidden', isApproved);
+        mainEl.classList.toggle('hidden', !isApproved);
+        document.getElementById('pendingEmailText').textContent = user.email || '';
+        if (isApproved) startRealtimeListeners();
+      } catch (err) {
+        console.error('Profile setup failed:', err);
+        showToast('Your sign-in worked, but database permissions are not ready. Keep the current Firestore rules unchanged and contact the administrator.', 'warning');
+      }
     });
 
     function startRealtimeListeners() {
       if (!currentUser) return;
 
-      onSnapshot(settingsRef(), (snap) => {
-        if (snap.exists()) {
-          appSettings = { ...appSettings, ...snap.data() };
-          if (!appSettings.adminPassword) appSettings.adminPassword = 'jose99';
-          document.getElementById('adminMasterPass').value = appSettings.adminPassword;
-          document.getElementById('adminClassRepPass').value = appSettings.classRepPassword || 'rep2026';
-          document.getElementById('adminLecturerPass').value = appSettings.lecturerPassword || 'lec2026';
-        }
-      }, (err) => console.warn(err));
+      if (isAdmin) {
+        onSnapshot(settingsRef(), (snap) => {
+          if (snap.exists()) appSettings = snap.data();
+        }, (err) => console.warn('Settings unavailable:', err));
+      }
 
-      onSnapshot(usersCol(), (snap) => {
-        registeredUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        const me = registeredUsers.find(u => u.uid === currentUser.uid);
-        isAdmin = !!(me?.isAdmin || currentUser.isAnonymous || (currentUser.email || '').toLowerCase() === 'josephmomanyi2005@gmail.com');
-        isApproved = !!(me?.approved || isAdmin);
-
-        document.getElementById('headerUserName').textContent = me?.name || currentUser.displayName || currentUser.email || 'Member';
-        document.getElementById('hubGreetingName').textContent = (me?.name || currentUser.displayName || 'Student').split(' ')[0];
-        document.getElementById('headerUserRole').textContent = isAdmin ? 'Developer Admin' : (isApproved ? 'Approved Member' : 'Pending');
-
-        const pendingEl = document.getElementById('pendingApprovalScreen');
-        const mainEl = document.getElementById('mainContent');
-        if (!isApproved) {
-          document.getElementById('pendingEmailText').textContent = currentUser.email || 'Preview';
-          pendingEl.classList.remove('hidden');
-          mainEl.classList.add('hidden');
-        } else {
-          pendingEl.classList.add('hidden');
-          mainEl.classList.remove('hidden');
-        }
-        renderAdminUsersTable();
-      }, (err) => console.warn(err));
+      if (isAdmin) {
+        onSnapshot(usersCol(), (snap) => {
+          registeredUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderAdminUsersTable();
+        }, (err) => console.warn('User list unavailable:', err));
+      }
 
       onSnapshot(questionsCol(), (snap) => {
         questionsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         document.getElementById('statQuestions').textContent = questionsList.length;
         renderClassRepQuestions();
-        if (questionsList.length === 0) seedSampleDataIfEmpty();
       }, (err) => console.warn(err));
 
       onSnapshot(classlistRef(), (snap) => {
@@ -934,11 +805,8 @@
     };
 
     window.openAdminPortal = () => {
-      if ((currentUser?.email || '').toLowerCase() === 'josephmomanyi2005@gmail.com') {
-        navigateTo('admin');
-        return;
-      }
-      openPasswordGate('admin');
+      if (!isAdmin) return showToast('Administrator access has not been assigned to this account.', 'error');
+      navigateTo('admin');
     };
 
     window.openPasswordGate = (role) => {
@@ -967,8 +835,11 @@
     window.verifyPortalPassword = (e, role) => {
       e.preventDefault();
       const input = document.getElementById('gatePasswordInput').value;
-      const expected = role === 'admin' ? (appSettings.adminPassword || 'jose99') : (role === 'lecturer' ? appSettings.lecturerPassword : appSettings.classRepPassword);
-      if (input === expected) {
+      const expected = role === 'admin' ? null : null;
+      if (role === 'admin' && isAdmin) {
+        closeModal(); navigateTo('admin'); return;
+      }
+      if (role === 'lecturer' && currentUser && window.currentRole === 'lecturer' || role === 'classrep' && currentUser && window.currentRole === 'classrep') {
         closeModal();
         showToast(`${role === 'admin' ? 'Developer Admin' : (role === 'lecturer' ? 'Lecturer' : 'Class Rep')} Portal unlocked!`, 'success');
         navigateTo(role);
